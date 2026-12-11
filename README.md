@@ -37,7 +37,8 @@ Toolbx (project runtimes)
 Flatpak (system-wide)
   Flathub is configured system-wide; applications can be declared in
   manifests/flatpaks.yaml, which currently contains no enabled applications.
-  Firefox comes from the Silverblue base RPM and backs the Niri shortcut.
+  Brave Origin is layered from Brave's vendor repo, set as the default
+  browser, and backs the Niri shortcut; Firefox remains in the base image.
 ```
 
 Neovim's configuration is kept in the independent kickstart.nvim

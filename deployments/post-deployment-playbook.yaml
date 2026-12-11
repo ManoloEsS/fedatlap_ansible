@@ -636,21 +636,21 @@
       failed_when: false
       check_mode: false
 
-    - name: Set Firefox as the default browser
+    - name: Set Brave Origin as the default browser
       ansible.builtin.command:
         argv:
           - xdg-settings
           - set
           - default-web-browser
-          - org.mozilla.firefox.desktop
+          - brave-origin.desktop
       when:
         - default_browser.rc == 0
-        - default_browser.stdout | trim != 'org.mozilla.firefox.desktop'
+        - default_browser.stdout | trim != 'brave-origin.desktop'
         - not ansible_check_mode
 
     - name: Report unavailable default browser setting
       ansible.builtin.debug:
-        msg: "Could not read the default browser; Firefox was not set as the default."
+        msg: "Could not read the default browser; Brave Origin was not set as the default."
       when: default_browser.rc != 0
 
   handlers:
