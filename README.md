@@ -229,20 +229,24 @@ not guarantee that another machine supports the cap:
   leave different values.
 - Above 80% after enabling will not drain on its own: unplug to ~75%
   once, replug, and it holds at 80% from then on.
-- On the supported reference hardware, a one-time seed (stuck at `95/100`
-  with the toggle ON) is only needed if
-  the toggle was enabled before the hwdb pin existed, leaving UPower
-  with a stale `95/80` that the EC rejects (`start > end`). The boot
-  service heals this automatically on next boot; for immediate effect:
-  `sudo systemctl start battery-thresholds.service`, or manually:
+- Enabling alone does not apply the cap on the reference hardware (verified
+  with UPower 1.91.5). After each boot the EC reports `95/100`; UPower takes
+  live sysfs values strictly between 0 and 100 over `CHARGE_LIMIT`, so it
+  pairs start `95` with the hwdb end `80`. Enabling writes that `95/80` pair,
+  the EC rejects the end value (`start > end`), and UPower still reports
+  success because it only errors when both writes fail. After enabling, run
+  `sudo systemctl restart battery-thresholds.service` (or reboot): the
+  service writes 75/80 from `CHARGE_LIMIT` and restarts UPower. Manual
+  equivalent:
   `echo 75 | sudo tee /sys/class/power_supply/BAT0/charge_control_start_threshold`
   `echo 80 | sudo tee /sys/class/power_supply/BAT0/charge_control_end_threshold`
   `sudo systemctl restart upower`
-  Fresh installs with the hwdb file present before first enable do not
-  need this.
+  See step 5 of `installation_steps.md` for the full enable and verification
+  procedure.
 
 Travel day (charge to 100%): turn the Noctalia toggle OFF the night
-before, charge on AC to full, travel, then turn it back ON when docked.
+before, charge on AC to full, travel, then turn it back ON when docked
+and run `sudo systemctl restart battery-thresholds.service` (or reboot).
 UPower remembers OFF across reboot, so re-enabling is a deliberate step.
 
 ## Security boundaries

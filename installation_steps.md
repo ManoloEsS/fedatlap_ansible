@@ -28,13 +28,46 @@ directory in this checkout.
    ```
 
    The playbook prompts for a keyd keyboard ID, optional battery threshold
-   setup, and trusted network UUIDs. An empty keyd response applies the remap
+   setup (which needs a manual enable afterwards; see step 5), and trusted
+   network UUIDs. An empty keyd response applies the remap
    to all keyboards. It also applies Mise dotfiles with force, replacing
    conflicting files without backups. Firewall changes may interrupt an SSH
    connection. The playbook completed on one target; a fully fresh installation
    has not yet been validated end-to-end.
 
-5. Optional: enable automatic login after confirming that Niri is selected and
+5. If you opted into battery thresholds in step 4, enable them. The playbook
+   installs the 75/80 limits and the boot service, but the cap stays inactive
+   until UPower's charge threshold is enabled. Run these commands on the host,
+   not inside a toolbox, where `busctl`, `systemctl`, and `journalctl` are
+   unavailable:
+
+   ```sh
+   busctl call org.freedesktop.UPower /org/freedesktop/UPower/devices/battery_BAT0 org.freedesktop.UPower.Device EnableChargeThreshold b true
+   sudo systemctl restart battery-thresholds.service
+   ```
+
+   The Noctalia `Control Center > Power > Use charge thresholds` toggle
+   changes the same setting as the first command. Use one or the other, and
+   check the toggle's current state before clicking it. Enabling alone is not
+   enough: the battery firmware resets the thresholds to 95/100 on every boot,
+   and UPower then applies an invalid 95/80 pair while still reporting
+   success. Restarting the service writes 75/80 directly; it also runs at every
+   boot and does nothing while thresholds are disabled.
+
+   Confirm that the state file contains `1`, the sysfs thresholds read `75` and
+   `80`, and the service logged `battery thresholds applied: BAT0 start=75 end=80`:
+
+   ```sh
+   sudo cat /var/lib/upower/charging-threshold-status; echo
+   cat /sys/class/power_supply/BAT0/charge_control_{start,end}_threshold
+   journalctl -b -u battery-thresholds --no-pager
+   ```
+
+   Trust the sysfs values over UPower's enabled state. Reboot once and repeat
+   the checks. A battery already above 80% does not drain while on AC; unplug
+   it below 75% once. See the README battery section for travel mode.
+
+6. Optional: enable automatic login after confirming that Niri is selected and
    works at the GDM login screen. Edit `/etc/gdm/custom.conf` with administrator
    privileges and set `AutomaticLoginEnable=True` and `AutomaticLogin` to your
    username under the existing `[daemon]` section. Avoid duplicate settings or
