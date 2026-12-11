@@ -74,7 +74,8 @@ manifests, and dotfiles before applying them.
    (not in Toolbx) as a normal user.
 
 The post-deployment playbook is interactive and uses privileged operations.
-Mise applies dotfiles with force, replacing conflicting files without backups.
+Existing regular shell files are moved to `~/.local/state/fedora-laptop/backups/`
+before Mise applies dotfiles; any other conflicting file stops the run.
 Firewall changes and enabling Tailscale SSH may interrupt remote sessions.
 Ansible check mode is only a partial preview: some command-driven phases are
 skipped and package installation cannot be fully validated in check mode.
@@ -111,8 +112,12 @@ identity. In particular, trusting the generic `Wired connection 1` profile
 trusts it wherever that profile is used. Only list profiles for networks you
 own and trust.
 
-The post-deployment playbook forces Mise dotfile application without making
-backups. Niri output names are hardware data: inspect them with
+The post-deployment playbook backs up the managed shell files (`.bashrc`,
+`.bash_profile`, `.bash_aliases`, `.bash_functions`, `.inputrc`) when they are
+regular files, then applies Mise dotfiles without `--force`. Mise refuses the
+whole apply when any other target conflicts, so nothing is half-linked; move
+the listed file aside and rerun. Check mode shows a `--dry-run` preview.
+Niri output names are hardware data: inspect them with
 `niri msg outputs` in a Niri session and keep machine-specific rules in `local.kdl`.
 
 Global Mise tools are intentionally rolling. Go is installed globally;

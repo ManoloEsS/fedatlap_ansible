@@ -508,21 +508,70 @@
       when:
         - not ansible_check_mode
         
+    - name: Check managed shell files
+      ansible.builtin.stat:
+        path: "{{ ansible_facts.env.HOME }}/{{ item }}"
+        follow: false
+      loop: [.bashrc, .bash_profile, .bash_aliases, .bash_functions, .inputrc]
+      register: shell_files
+
+    - name: Back up existing regular shell files
+      vars:
+        shell_backup_dir: "{{ ansible_facts.env.HOME }}/.local/state/fedora-laptop/backups/{{ ansible_facts.date_time.iso8601_basic_short }}"
+        regular_shell_files: "{{ shell_files.results | selectattr('stat.isreg', 'defined') | selectattr('stat.isreg') | list }}"
+      when:
+        - regular_shell_files | length > 0
+        - not ansible_check_mode
+      block:
+        - name: Create shell file backup directory
+          ansible.builtin.file:
+            path: "{{ shell_backup_dir }}"
+            state: directory
+            mode: '0700'
+
+        - name: Move regular shell files into the backup directory
+          ansible.builtin.command:
+            argv: [mv, -n, "{{ item.stat.path }}", "{{ shell_backup_dir }}/{{ item.item }}"]
+          loop: "{{ regular_shell_files }}"
+          loop_control:
+            label: "{{ item.item }}"
+
     - name: Bootstrap mise dotfiles
       block:
         - name: Run bootstrap dotfiles command
-          ansible.builtin.command: "{{ ansible_facts.env.HOME }}/.local/bin/mise bootstrap dotfiles apply --force --yes"
-          args: 
+          ansible.builtin.command: "{{ ansible_facts.env.HOME }}/.local/bin/mise bootstrap dotfiles apply --yes"
+          args:
             chdir: "{{ playbook_dir }}/.."
           register: dotfiles_result
+          changed_when: "'all files are applied' not in (dotfiles_result.stdout ~ dotfiles_result.stderr)"
 
         - name: Report output of mise bootstrap dotfiles
-          ansible.builtin.debug: 
+          ansible.builtin.debug:
             msg: |-
               {{ dotfiles_result.stdout }}
               {{ dotfiles_result.stderr }}
       when:
         - not ansible_check_mode
+
+    # On a fresh system the preview can list the shell files the real run backs
+    # up first, and a Neovim source the skipped repos step would download.
+    - name: Preview mise dotfiles in check mode
+      when: ansible_check_mode
+      block:
+        - name: Run bootstrap dotfiles dry run
+          ansible.builtin.command: "{{ ansible_facts.env.HOME }}/.local/bin/mise bootstrap dotfiles apply --dry-run"
+          args:
+            chdir: "{{ playbook_dir }}/.."
+          register: dotfiles_preview
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: Report mise dotfiles preview
+          ansible.builtin.debug:
+            msg: |-
+              {{ dotfiles_preview.stdout }}
+              {{ dotfiles_preview.stderr }}
 
     - name: Ensure Niri configuration directory exists
       ansible.builtin.file:

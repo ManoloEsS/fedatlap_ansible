@@ -33,8 +33,10 @@ directory in this checkout.
    The playbook prompts for a keyd keyboard ID, optional battery threshold
    setup (which needs a manual enable afterwards; see step 5), and trusted
    network UUIDs. An empty keyd response applies the remap
-   to all keyboards. It also applies Mise dotfiles with force, replacing
-   conflicting files without backups. Firewall changes may interrupt an SSH
+   to all keyboards. Existing regular shell files (such as Fedora's default
+   `.bashrc`) are moved to `~/.local/state/fedora-laptop/backups/` before Mise
+   applies dotfiles; any other conflicting file stops the run for manual
+   review. Firewall changes may interrupt an SSH
    connection. The playbook completed on one target; a fully fresh installation
    has not yet been validated end-to-end.
 
