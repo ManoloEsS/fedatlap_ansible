@@ -19,7 +19,10 @@ directory in this checkout.
    "$HOME/.local/bin/mise" exec -- ansible-playbook -c local --ask-become-pass deployments/pre-deployment-playbook.yaml
    ```
 
-3. If the playbook reports that a reboot is needed, reboot before proceeding.
+3. If the playbook staged a deployment, it stops with a failed
+   "Stop for the required reboot" task on purpose. Reboot, then continue. Both
+   playbooks also refuse to run inside Toolbx or on anything other than Fedora
+   Silverblue 44 or newer.
 
 4. Run the post-deployment playbook from the repository root:
 

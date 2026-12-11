@@ -2,6 +2,9 @@
 - name: Pre-deployment play
   hosts: localhost
   tasks:
+    - name: Validate the host
+      ansible.builtin.import_tasks: host_checks.yaml
+
     - name: Check for pending rpm-ostree deployment
       ansible.builtin.command:
         rpm-ostree status --pending-exit-77
@@ -105,9 +108,9 @@
           - host_install_result is not skipped
           - post_install_status.rc == 0
 
-      - name: Report reboot needed
-        ansible.builtin.debug:
-          msg: "Packages successfully processed. Please reboot and run post-deployment playbook"
+      - name: Stop for the required reboot
+        ansible.builtin.fail:
+          msg: "A deployment was staged. Reboot manually, then run the post-deployment playbook."
         when:
           - host_install_result is not skipped
           - post_install_status.rc == 77

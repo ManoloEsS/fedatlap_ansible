@@ -65,10 +65,13 @@ manifests, and dotfiles before applying them.
 1. The retained Mise bootstrap installs Mise and the tools in `mise.toml`;
    install the Ansible collection requirements afterward.
 2. `deployments/pre-deployment-playbook.yaml` configures repositories and layers
-   host packages. If it stages an rpm-ostree deployment, reboot manually.
+   host packages. If it stages an rpm-ostree deployment, it stops with a
+   failure on purpose: reboot manually, then continue.
 3. `deployments/post-deployment-playbook.yaml` configures the system, dotfiles,
    Toolbx, and declared Flatpaks. It also refuses to continue while an rpm-ostree
-   deployment is pending.
+   deployment is pending or a host package from the manifest is missing.
+   Both playbooks first check for Fedora Silverblue 44 or newer, run on the host
+   (not in Toolbx) as a normal user.
 
 The post-deployment playbook is interactive and uses privileged operations.
 Mise applies dotfiles with force, replacing conflicting files without backups.

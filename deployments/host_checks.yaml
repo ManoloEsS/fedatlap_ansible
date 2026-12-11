@@ -1,0 +1,11 @@
+# Shared by the pre- and post-deployment playbooks. Inside Toolbx,
+# /etc/os-release reports VARIANT_ID=toolbx, so this also stops a run there.
+- name: Validate the host
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Fedora'
+      - ansible_facts.distribution_major_version | int >= 44
+      - lookup('ansible.builtin.file', '/etc/os-release') is search('^VARIANT_ID="?silverblue"?$', multiline=true)
+      - ansible_facts.user_id != 'root'
+    fail_msg: Run on the host (not in Toolbx) as a normal user on Fedora Silverblue 44 or newer.
+    quiet: true
