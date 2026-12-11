@@ -73,5 +73,12 @@ directory in this checkout.
    username under the existing `[daemon]` section. Avoid duplicate settings or
    duplicate `[daemon]` sections, then reboot to test.
 
+   With Niri, automatic login depends on the `RegisterDisplay` call in
+   `dotfiles/niri/.config/niri/config.kdl`. Niri does not register with GDM
+   itself, so without that line GDM's fallback quits the boot splash about 10
+   seconds after login, the boot log flashes, and a GDM login screen replaces
+   the session. After rebooting, the boot journal (`journalctl -b`) should not
+   contain `fbcon: Taking over console` or a `gdm-greeter` session.
+
    Automatic login permits physical access to your account without a login
    password and may leave the login keyring locked until separately unlocked.
