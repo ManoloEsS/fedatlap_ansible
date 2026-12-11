@@ -479,35 +479,27 @@
         msg: "Ghostty terminfo is missing and would be installed."
       when: not ghostty_terminfo.stat.exists and ansible_check_mode
 
+    # In check mode, --dry-run previews the same commands without writing.
     - name: Apply and update mise bootstrap repos
-      block:
-        - name: Apply mise bootstrap repos
-          ansible.builtin.command: "{{ ansible_facts.env.HOME }}/.local/bin/mise bootstrap repos apply --skip-dirty"
-          args: 
-            chdir: "{{ playbook_dir }}/.."
-          register: bootstrap_apply_result
+      ansible.builtin.command:
+        argv: "{{ [ansible_facts.env.HOME ~ '/.local/bin/mise', 'bootstrap', 'repos', item, '--skip-dirty'] + (['--dry-run'] if ansible_check_mode else []) }}"
+        chdir: "{{ playbook_dir }}/.."
+      loop: [apply, update]
+      register: bootstrap_repos_result
+      changed_when: "'already current' not in (bootstrap_repos_result.stdout ~ bootstrap_repos_result.stderr)"
+      check_mode: false
 
-        - name: Report output of mise bootstrap repos apply
-          ansible.builtin.debug: 
-            msg: |-
-              {{ bootstrap_apply_result.stdout }}
-              {{ bootstrap_apply_result.stderr }}
+    - name: Report skipped mise bootstrap repos
+      ansible.builtin.debug:
+        msg: |-
+          mise bootstrap repos {{ item.item }} skipped a repository (uncommitted changes or a different origin):
+          {{ item.stdout }}
+          {{ item.stderr }}
+      loop: "{{ bootstrap_repos_result.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: "'skipped' in (item.stdout ~ item.stderr)"
 
-        - name: Update mise bootstrap repos
-          ansible.builtin.command: "{{ ansible_facts.env.HOME }}/.local/bin/mise bootstrap repos update --skip-dirty"
-          args: 
-            chdir: "{{ playbook_dir }}/.."
-          register: bootstrap_update_result
-
-        - name: Report output of mise bootstrap repos update
-          ansible.builtin.debug: 
-            msg: |-
-              {{ bootstrap_update_result.stdout }}
-              {{ bootstrap_update_result.stderr }}
-
-      when:
-        - not ansible_check_mode
-        
     - name: Check managed shell files
       ansible.builtin.stat:
         path: "{{ ansible_facts.env.HOME }}/{{ item }}"
@@ -596,6 +588,37 @@
       when: not ansible_check_mode
 
 
+    # Reinstall Yazi packages only when package.toml changed since the last
+    # install (recorded as a checksum) or the managed flavor is missing.
+    - name: Inspect Yazi package manifest
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/../dotfiles/yazi/.config/yazi/package.toml"
+        checksum_algorithm: sha256
+      register: yazi_manifest
+
+    - name: Inspect installed Yazi flavor
+      ansible.builtin.stat:
+        path: "{{ ansible_facts.env.HOME }}/.config/yazi/flavors/tokyo-night.yazi/flavor.toml"
+      register: yazi_flavor
+
+    - name: Inspect Yazi installation marker
+      ansible.builtin.stat:
+        path: "{{ ansible_facts.env.HOME }}/.local/state/fedora-laptop/yazi-packages.sha256"
+      register: yazi_marker
+
+    - name: Read Yazi installation marker
+      ansible.builtin.slurp:
+        src: "{{ ansible_facts.env.HOME }}/.local/state/fedora-laptop/yazi-packages.sha256"
+      register: yazi_marker_content
+      when: yazi_marker.stat.exists
+
+    - name: Decide whether Yazi packages need installing
+      ansible.builtin.set_fact:
+        yazi_install_needed: >-
+          {{ not yazi_flavor.stat.exists
+             or not yazi_marker.stat.exists
+             or (yazi_marker_content.content | default('') | b64decode | trim) != yazi_manifest.stat.checksum }}
+
     - name: Install Yazi packages
       ansible.builtin.command:
         argv:
@@ -606,7 +629,31 @@
           - pkg
           - install
         chdir: "{{ playbook_dir }}/.."
-      when: not ansible_check_mode
+      register: yazi_install
+      when:
+        - yazi_install_needed | bool
+        - not ansible_check_mode
+
+    - name: Create laptop state directory
+      ansible.builtin.file:
+        path: "{{ ansible_facts.env.HOME }}/.local/state/fedora-laptop"
+        state: directory
+        mode: '0700'
+      when: yazi_install is changed
+
+    - name: Record installed Yazi package manifest
+      ansible.builtin.copy:
+        content: "{{ yazi_manifest.stat.checksum }}\n"
+        dest: "{{ ansible_facts.env.HOME }}/.local/state/fedora-laptop/yazi-packages.sha256"
+        mode: '0600'
+      when: yazi_install is changed
+
+    - name: Report Yazi installation in check mode
+      ansible.builtin.debug:
+        msg: "Yazi packages would be installed (package.toml changed or the flavor is missing)."
+      when:
+        - yazi_install_needed | bool
+        - ansible_check_mode
 
     - name: List Toolbx containers
       ansible.builtin.command:
