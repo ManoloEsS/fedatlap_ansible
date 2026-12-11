@@ -13,3 +13,8 @@ vendor_repositories:
   - name: tailscale
     repo_url: https://pkgs.tailscale.com/stable/fedora/tailscale.repo
     destination: /etc/yum.repos.d/tailscale.repo
+
+  # Same repo file serves Brave and Brave Origin (brave.com/origin/linux)
+  - name: brave
+    repo_url: https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo
+    destination: /etc/yum.repos.d/brave-browser.repo

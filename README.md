@@ -13,7 +13,8 @@ Base image (assumed, never layered)
 
 Host rpm-ostree (one transaction, one reboot)
   niri, noctalia, ghostty, keyd, wtype, gcc, make, wl-clipboard,
-  tailscale, openssh-server, podman-compose. Podman is provided by the base.
+  tailscale, openssh-server, podman-compose, oo7-daemon, oo7-portal,
+  pam_oo7, brave-origin. Podman is provided by the base.
   Declared in manifests/host-packages.yaml.
 
 User-local Mise (rolling latest, survives rebases)
