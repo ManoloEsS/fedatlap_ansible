@@ -1,0 +1,66 @@
+- name: List Toolbx containers
+  ansible.builtin.command:
+    argv:
+      - toolbox
+      - list
+      - --containers
+  register: toolbox_containers
+  changed_when: false
+  check_mode: false
+
+- name: Create dev Toolbx container if absent
+  ansible.builtin.command:
+    argv:
+      - toolbox
+      - create
+      - --assumeyes
+      - dev
+  when:
+    - toolbox_containers.stdout_lines | select('match', '^\S+\s+dev(?:\s|$)') | list | length == 0
+    - not ansible_check_mode
+
+- name: Check Toolbx packages manifest exists
+  ansible.builtin.stat:
+    path: "{{ playbook_dir }}/../manifests/toolbox-packages.yaml"
+  register: toolbox_manifest_file
+
+- name: Report skipped Toolbx package installation
+  ansible.builtin.debug:
+    msg: "Toolbx packages manifest is missing; skipping package installation."
+  when: not toolbox_manifest_file.stat.exists
+
+- block:
+    - name: Load Toolbx packages manifest
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../manifests/toolbox-packages.yaml"
+        name: toolbox_manifest
+
+    # rpm -q exits non-zero when any package is missing. The container only
+    # exists in check mode if an earlier run created it.
+    - name: Check packages inside dev Toolbx
+      ansible.builtin.command:
+        argv: "{{ ['toolbox', 'run', '--container', 'dev', 'rpm', '-q'] + toolbox_manifest.toolbox_pkgs }}"
+      register: toolbox_rpms
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when:
+        - toolbox_manifest.toolbox_pkgs | default([], true) | length > 0
+        - not ansible_check_mode or toolbox_containers.stdout_lines | select('match', '^\S+\s+dev(?:\s|$)') | list | length > 0
+
+    - name: Install packages inside dev Toolbx
+      ansible.builtin.command:
+        argv: "{{ ['toolbox', 'run', '--container', 'dev', 'sudo', 'dnf', 'install', '-y'] + toolbox_manifest.toolbox_pkgs }}"
+      when:
+        - toolbox_rpms is not skipped
+        - toolbox_rpms.rc != 0
+        - not ansible_check_mode
+
+    - name: Report Toolbx packages that would be installed
+      ansible.builtin.debug:
+        msg: "{{ toolbox_rpms.stdout_lines | select('search', 'is not installed') | list }}"
+      when:
+        - ansible_check_mode
+        - toolbox_rpms is not skipped
+        - toolbox_rpms.rc != 0
+  when: toolbox_manifest_file.stat.exists

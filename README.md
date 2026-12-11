@@ -80,6 +80,14 @@ Firewall changes and enabling Tailscale SSH may interrupt remote sessions.
 Ansible check mode is only a partial preview: some command-driven phases are
 skipped and package installation cannot be fully validated in check mode.
 
+The post-deployment playbook imports one tagged file per area from
+`deployments/tasks/`: `keyd`, `wifi`, `battery`, `network` (SSH, Tailscale,
+firewall), `secrets`, `fonts`, `user` (terminfo, Mise repos and dotfiles, Niri
+stubs, Yazi), `toolbox` and `apps` (Flatpaks, default browser). The preflight
+checks are tagged `always` and run with any selection. Add `--tags battery` to
+rerun one area, or `--skip-tags keyd,network` to leave areas and their prompts
+out; `--list-tags` shows them all.
+
 ## Dotfiles and machine-specific settings
 
 Mise manages the user dotfiles declared in `mise.toml`. The post-deployment

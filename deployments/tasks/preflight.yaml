@@ -1,0 +1,36 @@
+- name: Validate the host
+  ansible.builtin.import_tasks: host_checks.yaml
+
+- name: Check for pending rpm-ostree deployment
+  ansible.builtin.command:
+    rpm-ostree status --pending-exit-77
+  register: ostree_status
+  changed_when: false
+  failed_when: ostree_status.rc not in [0, 77]
+  check_mode: false
+
+- name: Stop if a reboot is needed
+  ansible.builtin.fail:
+    msg: An rpm-ostree deployment is pending. Reboot the system and run the playbook again.
+  when: ostree_status.rc == 77
+
+- name: Read host packages list from manifest
+  ansible.builtin.include_vars:
+    file: "{{ playbook_dir }}/../manifests/host-packages.yaml"
+    name: host_pkgs
+
+- name: Check that host packages are installed
+  ansible.builtin.command:
+    argv: [rpm, -q, --quiet, "{{ item }}"]
+  loop: "{{ host_pkgs.packages }}"
+  register: host_pkg_probes
+  changed_when: false
+  failed_when: host_pkg_probes.rc not in [0, 1]
+  check_mode: false
+
+- name: Stop if host packages are missing
+  ansible.builtin.fail:
+    msg: >-
+      Missing host packages: {{ host_pkg_probes.results | selectattr('rc', 'equalto', 1) | map(attribute='item') | join(', ') }}.
+      Run the pre-deployment playbook and reboot before continuing.
+  when: host_pkg_probes.results | selectattr('rc', 'equalto', 1) | list | length > 0

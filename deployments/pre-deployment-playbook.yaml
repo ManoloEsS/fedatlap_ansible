@@ -3,7 +3,7 @@
   hosts: localhost
   tasks:
     - name: Validate the host
-      ansible.builtin.import_tasks: host_checks.yaml
+      ansible.builtin.import_tasks: tasks/host_checks.yaml
 
     - name: Check for pending rpm-ostree deployment
       ansible.builtin.command:

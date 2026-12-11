@@ -1,0 +1,26 @@
+- name: Check that fonts manifest file exists
+  ansible.builtin.stat:
+    path: "{{ playbook_dir }}/../manifests/fonts.yaml"
+  register: fonts_file
+
+- name: Report skip if fonts manifest file doesn't exist
+  ansible.builtin.debug:
+    msg: "No fonts manifest found. Skipping fonts installation task"
+  when:
+    - not fonts_file.stat.exists
+  
+- block: 
+  - name: Read fonts list from manifest
+    ansible.builtin.include_vars:
+      file: "{{ playbook_dir }}/../manifests/fonts.yaml"
+      name: fonts_content
+
+  - name: Install fonts
+    ansible.builtin.include_tasks:
+      file: font_install.yaml
+      apply:
+        tags: [fonts]
+    loop: "{{ fonts_content.fonts | default( [], true) }}"
+
+  when:
+    - fonts_file.stat.exists

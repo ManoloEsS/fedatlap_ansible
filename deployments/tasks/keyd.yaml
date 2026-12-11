@@ -1,0 +1,57 @@
+- name: Check keyd config template exists
+  ansible.builtin.stat:
+    path: "{{ playbook_dir }}/../system/keyd/default.conf"
+  register: keyd_file
+    
+- name: Report skipped keyd activation task
+  ansible.builtin.debug:
+    msg: "Keyd configuration template is missing or empty; skipping keyd activation setup."
+  when: not keyd_file.stat.exists or not keyd_file.stat.isreg or keyd_file.stat.size == 0
+
+- block:
+    - name: Display if the keyd configuration template exists
+      ansible.builtin.debug:
+        msg: "Keyd configuration template exists"
+
+    - name: Get keyboard id input from user
+      ansible.builtin.pause:
+        prompt: >-
+          In another terminal, run 'sudo keyd monitor' and press a key on
+          the keyboard to configure. Enter its device ID here, or press
+          Enter to apply the remap to all keyboards
+      register: keyboard_id_input
+
+    - name: Ensure keyd configuration directory exists
+      ansible.builtin.file:
+        path: /etc/keyd
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      become: true
+
+    - name: Create keyd template with user input
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../system/keyd/default.conf"
+        dest: /etc/keyd/default.conf
+        owner: root
+        group: root
+        mode: '0644'
+        backup: yes
+      vars:
+        keyboard_id: "{{ keyboard_id_input.user_input }}"
+      become: true
+      notify: Restart keyd
+
+    - name: Enable keyd service
+      ansible.builtin.systemd_service:
+        name: keyd
+        state: started
+        enabled: true
+      become: true
+
+    - name: Report successful keyd configuration
+      ansible.builtin.debug:
+        msg: "keyd configuration successful, service has been started and enabled"
+
+  when: keyd_file.stat.exists and keyd_file.stat.isreg and keyd_file.stat.size > 0
