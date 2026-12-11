@@ -288,6 +288,32 @@ Plymouth updates, and remove it once upstream handles the case.
   and `plymouth-quit-wait.service` finishes within a few seconds of the
   `gdm-autologin` session opening.
 
+### Battery thresholds re-applied at boot (UPower)
+
+- **Symptom:** after a reboot with charge thresholds enabled, BAT0 reads
+  `95/100` while UPower reports thresholds enabled with a `95/80` pair.
+- **Cause:** the EC resets sysfs to `95/100` on every boot. When UPower
+  starts, it lets live sysfs values strictly between 0 and 100 override the
+  hwdb `CHARGE_LIMIT` (`up_device_supply_battery_get_charge_control_limits`
+  in `src/linux/up-device-supply-battery.c`), so it pairs start `95` with
+  end `80`. Writing that pair fails for the end value (`start > end`), but
+  `up_device_supply_battery_set_battery_charge_thresholds` reports an error
+  only when both writes fail, so UPower reports success.
+- **Workaround:** `battery-thresholds.service` runs
+  `/usr/local/bin/battery-thresholds-apply` after UPower starts. When
+  `/var/lib/upower/charging-threshold-status` is `1`, it writes 75/80 from
+  `CHARGE_LIMIT` directly to sysfs, then restarts UPower so it reads the
+  corrected values. Sources are in `system/battery/` and `system/systemd/`.
+- **Verified on:** Fedora Silverblue 45 with `upower-1.91.5-1.fc45`.
+- **Upstream status:** no UPower issue has been filed yet. Link it here once
+  one exists.
+- **Remove when:** UPower prefers `CHARGE_LIMIT` over the EC's boot-time
+  values when thresholds are enabled, or reports an error when either write
+  fails.
+- **Test removal:** disable `battery-thresholds.service`, reboot with
+  thresholds enabled, and check that BAT0 reads `75` and `80`. Re-enable the
+  service if it reads `95/100`.
+
 ## Security boundaries
 
 The playbooks use privilege escalation for system configuration. Review
