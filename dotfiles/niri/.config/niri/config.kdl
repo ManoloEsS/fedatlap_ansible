@@ -86,6 +86,7 @@ spawn-at-startup "noctalia"
 // Shell does. Without this, GDM's 10 s fallback quits Plymouth without
 // retaining the splash, the console takes tty1, and GDM starts a login screen
 // over an autologin session. Harmless when GDM is not the display manager.
+// Upstream workaround: see README "Upstream workarounds" for removal criteria.
 spawn-at-startup "busctl" "--system" "call" "org.gnome.DisplayManager" "/org/gnome/DisplayManager/Manager" "org.gnome.DisplayManager.Manager" "RegisterDisplay"
 // spawn-at-startup "~/.config/niri/auto-column-width.py"
 

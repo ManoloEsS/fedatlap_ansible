@@ -249,6 +249,45 @@ before, charge on AC to full, travel, then turn it back ON when docked
 and run `sudo systemctl restart battery-thresholds.service` (or reboot).
 UPower remembers OFF across reboot, so re-enabling is a deliberate step.
 
+## Upstream workarounds
+
+Local fixes for upstream behavior. Revisit each one after GDM, Niri, or
+Plymouth updates, and remove it once upstream handles the case.
+
+### Niri registers its display with GDM (autologin)
+
+- **Symptom:** with GDM automatic login into Niri, the boot log flashes about
+  10 seconds after login and a GDM login screen replaces the session.
+  Entering the password returns to the original session.
+- **Cause:** Niri's session file does not set `X-GDM-SessionRegisters`, so
+  `gdm-wayland-session --handle-registration` registers the session
+  immediately and schedules `RegisterDisplay` for 10 seconds later.
+  Registering the session also starts GDM's own 10-second Plymouth fallback
+  (`plymouth_quit_timeout_cb` in `daemon/gdm-manager.c`), which fires first
+  and runs a plain `plymouth quit` without `--retain-splash`. fbcon takes over
+  `tty1`, and GDM sees its initial VT active and empty and starts a login
+  screen there. GNOME Shell avoids this by calling `RegisterDisplay` itself,
+  so GDM quits Plymouth with `--retain-splash` and cancels the fallback timer.
+- **Workaround:** `dotfiles/niri/.config/niri/config.kdl` has a
+  `spawn-at-startup` line that calls `RegisterDisplay` on
+  `org.gnome.DisplayManager` over the system bus as soon as Niri starts.
+  It was added in commit `9745c3c`.
+- **Verified on:** Fedora Silverblue 45 with `gdm-51.2-1.fc45`,
+  `niri-26.04-3.fc45`, and `plymouth-26.134.222-6.fc45`. With the
+  workaround, Plymouth quits within about a second of login instead of 10
+  seconds.
+- **Upstream status:** no Niri or GDM issue has been filed yet. Link it here
+  once one exists.
+- **Remove when:** Niri's session file (`niri.desktop`) declares
+  `X-GDM-SessionRegisters=true` and Niri or `niri-session` calls
+  `RegisterDisplay`, or GDM stops running the plain Plymouth quit before a
+  session's display registration.
+- **Test removal:** comment out the line, reboot with automatic login, and
+  check `journalctl -b`. The workaround is no longer needed if there is no
+  `fbcon: Taking over console`, no `New session 'c1' of user 'gdm-greeter'`,
+  and `plymouth-quit-wait.service` finishes within a few seconds of the
+  `gdm-autologin` session opening.
+
 ## Security boundaries
 
 The playbooks use privilege escalation for system configuration. Review
