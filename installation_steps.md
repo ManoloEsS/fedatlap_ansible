@@ -34,6 +34,9 @@ directory in this checkout.
 
    `mise run check-post` previews it in check mode. Arguments after `--` go to
    `ansible-playbook`, for example `mise run deploy-post -- --tags battery`.
+   The first run clones Doom Emacs and runs `doom sync`, which downloads and
+   compiles every package and takes several minutes. Afterwards, run
+   `doom doctor` and update Doom itself with `doom upgrade`.
    The run ends with "Report remaining manual steps", which lists only what is
    still open (step 5 below, `gh auth login`, `sudo tailscale up`) or
    says that nothing is left.

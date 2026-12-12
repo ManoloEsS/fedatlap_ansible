@@ -64,6 +64,10 @@ fastfetch = "latest"
 
 [bootstrap.repos]
 "~/.local/share/fedora-laptop/sources/nvim" = { url = "https://github.com/ManoloEsS/kickstart.nvim.git", ref = "master" }
+"~/.local/share/fedora-laptop/sources/doom" = { url = "https://github.com/ManoloEsS/doom_emacs_dotfiles.git", ref = "main" }
+# Doom itself is cloned once; update it with `doom upgrade`, never a bare git
+# pull. The post-deployment playbook updates only the repos it lists by path.
+"~/.config/emacs" = { url = "https://github.com/doomemacs/core.git", depth = 1 }
 
 [dotfiles]
 "~/.bash_aliases" = { source = "dotfiles/bash/.bash_aliases", mode = "symlink" }
@@ -82,4 +86,5 @@ fastfetch = "latest"
 "~/.config/systemd/user" = { source = "dotfiles/systemd/.config/systemd/user", mode = "symlink-each" }
 "~/.config/starship.toml" = { source = "dotfiles/starship/.config/starship.toml", mode = "symlink" }
 "~/.config/nvim" = { source = "~/.local/share/fedora-laptop/sources/nvim", mode = "symlink" }
+"~/.config/doom" = { source = "~/.local/share/fedora-laptop/sources/doom", mode = "symlink" }
 "~/.config/alacritty" = { source = "dotfiles/alacritty/.config/alacritty", mode = "symlink-each" }

@@ -18,10 +18,16 @@
     msg: "Ghostty terminfo is missing and would be installed."
   when: not ghostty_terminfo.stat.exists and ansible_check_mode
 
-# In check mode, --dry-run previews the same commands without writing.
+# apply clones every missing repo; update fast-forwards only the listed ones,
+# so Doom itself (~/.config/emacs) is left to `doom upgrade`. In check mode,
+# --dry-run previews the same commands without writing.
 - name: Apply and update mise bootstrap repos
+  vars:
+    updated_repos:
+      - ~/.local/share/fedora-laptop/sources/nvim
+      - ~/.local/share/fedora-laptop/sources/doom
   ansible.builtin.command:
-    argv: "{{ [ansible_facts.env.HOME ~ '/.local/bin/mise', 'bootstrap', 'repos', item, '--skip-dirty'] + (['--dry-run'] if ansible_check_mode else []) }}"
+    argv: "{{ [ansible_facts.env.HOME ~ '/.local/bin/mise', 'bootstrap', 'repos', item, '--skip-dirty'] + (['--dry-run'] if ansible_check_mode else []) + (updated_repos if item == 'update' else []) }}"
     chdir: "{{ playbook_dir }}/.."
   loop: [apply, update]
   register: bootstrap_repos_result

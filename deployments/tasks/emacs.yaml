@@ -1,0 +1,79 @@
+# Doom needs `doom sync` after init.el or packages.el change, and after an
+# Emacs update (native-compiled packages are tied to the Emacs build). The
+# sync key records all three; config.el changes need no sync.
+- name: Inspect Doom configuration files
+  ansible.builtin.stat:
+    path: "{{ ansible_facts.env.HOME }}/.config/doom/{{ item }}"
+    checksum_algorithm: sha256
+  loop: [init.el, packages.el]
+  register: doom_config_files
+
+- name: Require the Doom configuration
+  ansible.builtin.assert:
+    that: doom_config_files.results | selectattr('stat.exists') | list | length == 2
+    fail_msg: ~/.config/doom is missing init.el or packages.el. Run the user tag first so Mise clones and links the Doom configuration.
+    quiet: true
+  when: not ansible_check_mode
+
+- name: Read the installed Emacs build
+  ansible.builtin.command:
+    argv: [rpm, -q, emacs-pgtk]
+  register: doom_emacs_rpm
+  changed_when: false
+  check_mode: false
+
+- name: Inspect Doom sync marker
+  ansible.builtin.stat:
+    path: "{{ ansible_facts.env.HOME }}/.local/state/fedora-laptop/doom-sync.key"
+  register: doom_marker
+
+- name: Read Doom sync marker
+  ansible.builtin.slurp:
+    src: "{{ ansible_facts.env.HOME }}/.local/state/fedora-laptop/doom-sync.key"
+  register: doom_marker_content
+  when: doom_marker.stat.exists
+
+- name: Decide whether Doom needs a sync
+  vars:
+    doom_sync_key: >-
+      {{ (doom_config_files.results | map(attribute='stat.checksum', default='missing') | list
+          + [doom_emacs_rpm.stdout | trim]) | join(' ') }}
+  ansible.builtin.set_fact:
+    doom_sync_key: "{{ doom_sync_key }}"
+    doom_sync_needed: "{{ (doom_marker_content.content | default('') | b64decode | trim) != doom_sync_key }}"
+
+# The first sync downloads and compiles every package and takes minutes.
+- name: Sync Doom Emacs
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_facts.env.HOME }}/.local/bin/mise"
+      - exec
+      - --
+      - "{{ ansible_facts.env.HOME }}/.config/emacs/bin/doom"
+      - --force
+      - sync
+  register: doom_sync
+  when:
+    - doom_sync_needed | bool
+    - not ansible_check_mode
+
+- name: Create laptop state directory for Doom
+  ansible.builtin.file:
+    path: "{{ ansible_facts.env.HOME }}/.local/state/fedora-laptop"
+    state: directory
+    mode: '0700'
+  when: doom_sync is changed
+
+- name: Record the Doom sync key
+  ansible.builtin.copy:
+    content: "{{ doom_sync_key }}\n"
+    dest: "{{ ansible_facts.env.HOME }}/.local/state/fedora-laptop/doom-sync.key"
+    mode: '0600'
+  when: doom_sync is changed
+
+- name: Report Doom sync in check mode
+  ansible.builtin.debug:
+    msg: Doom would be synced (first run, init.el or packages.el changed, or Emacs was updated).
+  when:
+    - doom_sync_needed | bool
+    - ansible_check_mode

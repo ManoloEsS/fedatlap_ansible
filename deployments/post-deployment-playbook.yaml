@@ -33,6 +33,10 @@
       ansible.builtin.import_tasks: tasks/user.yaml
       tags: [user]
 
+    - name: Sync Doom Emacs
+      ansible.builtin.import_tasks: tasks/emacs.yaml
+      tags: [emacs]
+
     - name: Configure the dev Toolbx
       ansible.builtin.import_tasks: tasks/toolbox.yaml
       tags: [toolbox]

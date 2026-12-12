@@ -20,6 +20,12 @@ case ":${PATH}:" in
   *":${HOME}/.local/share/mise/shims:"*) ;;
   *) PATH="${HOME}/.local/share/mise/shims${PATH:+:${PATH}}" ;;
 esac
+
+# Doom Emacs CLI (doom sync, doom upgrade, doom doctor).
+case ":${PATH}:" in
+  *":${HOME}/.config/emacs/bin:"*) ;;
+  *) PATH="${PATH:+${PATH}:}${HOME}/.config/emacs/bin" ;;
+esac
 export PATH
 
 # Tailscale SSH sessions skip pam_systemd, so XDG_RUNTIME_DIR is unset and

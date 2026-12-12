@@ -14,7 +14,7 @@ Base image (assumed, never layered)
 Host rpm-ostree (one transaction, one reboot)
   niri, noctalia, ghostty, keyd, wtype, gcc, make, wl-clipboard,
   tailscale, openssh-server, podman-compose, oo7-daemon, oo7-portal,
-  pam_oo7, brave-origin. Podman is provided by the base.
+  pam_oo7, brave-origin, emacs-pgtk. Podman is provided by the base.
   Declared in manifests/host-packages.yaml.
 
 User-local Mise (rolling latest, survives rebases)
@@ -49,6 +49,16 @@ Mise: `[bootstrap.repos]` in `mise.toml` clones it to
 `mise bootstrap repos apply/update` (dirty checkouts are skipped, never
 discarded) before applying links, so reruns follow the branch tip
 without touching local edits.
+
+Doom Emacs runs on the layered `emacs-pgtk` (Wayland-native) build. Mise clones
+Doom itself to `~/.config/emacs` (shallow, from `doomemacs/core`) and the
+private configuration from the `doom_emacs_dotfiles` repository (`main`) to
+`~/.local/share/fedora-laptop/sources/doom`, linked as `~/.config/doom`. The
+playbook updates only the configuration; update Doom itself with
+`doom upgrade`, never a bare `git pull`. The `emacs` tag runs `doom sync` only
+when `init.el` or `packages.el` changed or Emacs was updated (recorded in
+`~/.local/state/fedora-laptop/doom-sync.key`). `~/.config/emacs/bin` is on
+`PATH`; run `doom doctor` to find tools that enabled modules still need.
 
 Third-party host repositories are declared in `manifests/repositories.yaml`:
 the Ghostty and keyd COPRs and the official Tailscale vendor repository. COPRs
@@ -85,7 +95,7 @@ skipped and package installation cannot be fully validated in check mode.
 The post-deployment playbook imports one tagged file per area from
 `deployments/tasks/`: `keyd`, `wifi`, `battery`, `network` (SSH, Tailscale,
 firewall), `secrets`, `fonts`, `user` (terminfo, Mise repos and dotfiles, Niri
-stubs, Yazi), `toolbox` and `apps` (Flatpaks, default browser). The preflight
+stubs, Yazi), `emacs` (Doom sync), `toolbox` and `apps` (Flatpaks, default browser). The preflight
 checks are tagged `always` and run with any selection, as does the final
 `summary` (read-only checks that list only the manual steps still open:
 battery thresholds inactive, GitHub CLI or Tailscale not signed in). Add `--tags battery` to
