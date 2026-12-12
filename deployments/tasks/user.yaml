@@ -31,7 +31,11 @@
     chdir: "{{ playbook_dir }}/.."
   loop: [apply, update]
   register: bootstrap_repos_result
-  changed_when: "'already current' not in (bootstrap_repos_result.stdout ~ bootstrap_repos_result.stderr)"
+  # mise prints "repos: applied/updated <paths>" when it cloned or moved a repo
+  # (alongside "N repo(s) already current" for the rest).
+  changed_when: >-
+    (bootstrap_repos_result.stdout ~ bootstrap_repos_result.stderr)
+    is search('repos: (applied|updated)|Cloning into|Fast-forward')
   check_mode: false
 
 - name: Report skipped mise bootstrap repos

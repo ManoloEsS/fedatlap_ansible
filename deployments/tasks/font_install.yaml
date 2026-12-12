@@ -4,8 +4,29 @@
     state: directory
     mode: '0755'
 
+# The installed archive's SHA-256 is recorded after extraction, so the archive
+# is downloaded again only when the manifest's sha256 changes.
+- name: Inspect installed font marker
+  ansible.builtin.stat:
+    path: "{{ ansible_facts.env.HOME }}/.local/state/fedora-laptop/fonts/{{ item.directory }}.sha256"
+  register: font_marker
+
+- name: Read installed font marker
+  ansible.builtin.slurp:
+    src: "{{ ansible_facts.env.HOME }}/.local/state/fedora-laptop/fonts/{{ item.directory }}.sha256"
+  register: font_marker_content
+  when: font_marker.stat.exists
+
+- name: Decide whether the font needs installing
+  ansible.builtin.set_fact:
+    font_install_needed: >-
+      {{ not font_marker.stat.exists
+         or (font_marker_content.content | default('') | b64decode | trim) != item.sha256 }}
+
 - name: Download and install font
-  when: not ansible_check_mode
+  when:
+    - font_install_needed | bool
+    - not ansible_check_mode
   block:
     - name: Create temporary directory for font archive
       ansible.builtin.tempfile:
@@ -27,9 +48,28 @@
         remote_src: true
       notify: Refresh font cache
 
+    - name: Create font marker directory
+      ansible.builtin.file:
+        path: "{{ ansible_facts.env.HOME }}/.local/state/fedora-laptop/fonts"
+        state: directory
+        mode: '0700'
+
+    - name: Record installed font archive checksum
+      ansible.builtin.copy:
+        content: "{{ item.sha256 }}\n"
+        dest: "{{ ansible_facts.env.HOME }}/.local/state/fedora-laptop/fonts/{{ item.directory }}.sha256"
+        mode: '0600'
+
   always:
     - name: Remove temporary font directory
       ansible.builtin.file:
         path: "{{ font_temp.path }}"
         state: absent
       when: font_temp.path is defined
+
+- name: Report font installation in check mode
+  ansible.builtin.debug:
+    msg: "{{ item.name }} {{ item.version }} would be installed."
+  when:
+    - font_install_needed | bool
+    - ansible_check_mode

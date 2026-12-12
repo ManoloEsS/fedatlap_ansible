@@ -98,6 +98,16 @@
     changed_when: false
     check_mode: false
 
+  - name: Reject unknown trusted connection UUIDs
+    vars:
+      unknown_uuids: "{{ uuid_input.user_input.split() | difference(connection_uuids.stdout_lines) }}"
+    ansible.builtin.assert:
+      that: unknown_uuids | length == 0
+      fail_msg: >-
+        Unknown connection UUIDs: {{ unknown_uuids | join(', ') }}. No zones were
+        changed. Check 'nmcli connection show' and rerun with --tags network.
+      quiet: true
+
   - name: Inspect saved NetworkManager connections
     ansible.builtin.command:
       argv:
