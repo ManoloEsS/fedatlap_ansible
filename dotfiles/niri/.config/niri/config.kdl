@@ -122,6 +122,12 @@ window-rule {
     }
 }
 
+window-rule {
+    match app-id="^emacs$"  // emacs-pgtk's Wayland app ID
+
+    opacity 0.98
+}
+
 // Common dialogs and picture-in-picture should not consume a full column.
 window-rule {
     match app-id="firefox$" title="^Picture-in-Picture$"
