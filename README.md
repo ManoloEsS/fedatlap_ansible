@@ -60,7 +60,9 @@ does not independently pin or verify signing-key fingerprints.
 
 See [Installation steps](installation_steps.md) for the commands and
 prerequisites. The setup is intended for a fresh account. Review the playbooks,
-manifests, and dotfiles before applying them.
+manifests, and dotfiles before applying them. From the repository root,
+`mise run check-pre`, `deploy-pre`, `check-post` and `deploy-post` wrap the
+playbooks; arguments after `--` go to `ansible-playbook`.
 
 1. The retained Mise bootstrap installs Mise and the tools in `mise.toml`;
    install the Ansible collection requirements afterward.

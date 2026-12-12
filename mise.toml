@@ -2,9 +2,33 @@
 # Install Mise to ~/.local/bin, then: mise install && mise upgrade
 min_version = { hard = "2026.9.4" }
 
+# This file is also the global Mise config, whose tasks default to running in
+# $HOME. Run these from the repository root; extra arguments after `--` are
+# passed to ansible-playbook, e.g. `mise run deploy-post -- --tags battery`.
 [tasks.ansible-collections]
 description = "Install project-local Ansible collections"
+dir = "{{cwd}}"
 run = "ansible-galaxy collection install -r deployments/requirements.yml -p .ansible/collections"
+
+[tasks.check-pre]
+description = "Preview repository and host package deployment"
+dir = "{{cwd}}"
+run = "ansible-playbook -c local --check --diff --ask-become-pass deployments/pre-deployment-playbook.yaml"
+
+[tasks.check-post]
+description = "Preview system and user configuration"
+dir = "{{cwd}}"
+run = "ansible-playbook -c local --check --diff --ask-become-pass deployments/post-deployment-playbook.yaml"
+
+[tasks.deploy-pre]
+description = "Configure repositories and layer host packages"
+dir = "{{cwd}}"
+run = "ansible-playbook -c local --ask-become-pass deployments/pre-deployment-playbook.yaml"
+
+[tasks.deploy-post]
+description = "Configure the system and user after the reboot"
+dir = "{{cwd}}"
+run = "ansible-playbook -c local --ask-become-pass deployments/post-deployment-playbook.yaml"
 
 [tools]
 "aqua:herdrdev/herdr" = "latest"

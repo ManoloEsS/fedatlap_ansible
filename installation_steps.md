@@ -12,12 +12,14 @@ directory in this checkout.
    bash scripts/bootstrap-mise.sh
    ```
 
-2. Run the pre-deployment playbook locally. Ansible will prompt for your sudo
-   password when needed:
+2. From the repository root, run the pre-deployment playbook. Ansible will
+   prompt for your sudo password:
 
    ```sh
-   "$HOME/.local/bin/mise" exec -- ansible-playbook -c local --ask-become-pass deployments/pre-deployment-playbook.yaml
+   "$HOME/.local/bin/mise" run deploy-pre
    ```
+
+   `mise run check-pre` previews it in check mode first.
 
 3. If the playbook staged a deployment, it stops with a failed
    "Stop for the required reboot" task on purpose. Reboot, then continue. Both
@@ -27,8 +29,11 @@ directory in this checkout.
 4. Run the post-deployment playbook from the repository root:
 
    ```sh
-   "$HOME/.local/bin/mise" exec -- ansible-playbook -c local --ask-become-pass deployments/post-deployment-playbook.yaml
+   "$HOME/.local/bin/mise" run deploy-post
    ```
+
+   `mise run check-post` previews it in check mode. Arguments after `--` go to
+   `ansible-playbook`, for example `mise run deploy-post -- --tags battery`.
 
    The playbook prompts for a keyd keyboard ID, optional battery threshold
    setup (which needs a manual enable afterwards; see step 5), and trusted
