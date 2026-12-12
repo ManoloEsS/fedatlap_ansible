@@ -1,36 +1,24 @@
-- name: Check Wi-Fi powersave configuration exists
-  ansible.builtin.stat:
-    path: "{{ playbook_dir }}/../system/NetworkManager/wifi-powersave.conf"
-  register: wifi_config_file
+- name: Ensure NetworkManager configuration directory exists
+  ansible.builtin.file:
+    path: /etc/NetworkManager/conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  become: true
 
-- name: Report skipped Wi-Fi configuration
+- name: Set wifi power settings
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../system/NetworkManager/wifi-powersave.conf"
+    dest: /etc/NetworkManager/conf.d/wifi-powersave.conf
+    owner: root
+    group: root
+    mode: '0644'
+    backup: yes
+  become: true
+  register: wifi_powersave_result
+
+- name: Report wifi configuration needs reboot to apply
   ansible.builtin.debug:
-    msg: "Wi-Fi powersave configuration is missing or empty; skipping Wi-Fi setup."
-  when: not wifi_config_file.stat.exists or not wifi_config_file.stat.isreg or wifi_config_file.stat.size == 0
-
-- block:
-    - name: Ensure NetworkManager configuration directory exists
-      ansible.builtin.file:
-        path: /etc/NetworkManager/conf.d
-        state: directory
-        owner: root
-        group: root
-        mode: '0755'
-      become: true
-
-    - name: Set wifi power settings
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../system/NetworkManager/wifi-powersave.conf"
-        dest: /etc/NetworkManager/conf.d/wifi-powersave.conf
-        owner: root
-        group: root
-        mode: '0644'
-        backup: yes
-      become: true
-      register: wifi_powersave_result
-
-    - name: Report wifi configuration needs reboot to apply
-      ansible.builtin.debug:
-        msg: "Network manager restart or reboot needed for network manager changes to be applied"
-      when: wifi_powersave_result.changed
-  when: wifi_config_file.stat.exists and wifi_config_file.stat.isreg and wifi_config_file.stat.size > 0
+    msg: "Network manager restart or reboot needed for network manager changes to be applied"
+  when: wifi_powersave_result.changed

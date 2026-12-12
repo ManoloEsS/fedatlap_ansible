@@ -7,41 +7,29 @@
   become: true
   register: flathub_remote_result
 
-- name: Check Flatpak manifest exists
-  ansible.builtin.stat:
-    path: "{{ playbook_dir }}/../manifests/flatpaks.yaml"
-  register: flatpak_manifest_file
+- name: Load Flatpak manifest
+  ansible.builtin.include_vars:
+    file: "{{ playbook_dir }}/../manifests/flatpaks.yaml"
+    name: flatpak_manifest
 
-- name: Report skipped Flatpak installation
+- name: Install system Flatpak applications
+  community.general.flatpak:
+    name: "{{ flatpak_manifest.flatpaks | default([], true) }}"
+    remote: flathub
+    method: system
+    state: present
+  become: true
+  when:
+    - flatpak_manifest.flatpaks | default([], true) | length > 0
+    - not (ansible_check_mode and flathub_remote_result.changed)
+
+- name: Report Flatpak check-mode limitation
   ansible.builtin.debug:
-    msg: "Flatpak manifest is missing; skipping app installation."
-  when: not flatpak_manifest_file.stat.exists
-
-- block:
-    - name: Load Flatpak manifest
-      ansible.builtin.include_vars:
-        file: "{{ playbook_dir }}/../manifests/flatpaks.yaml"
-        name: flatpak_manifest
-
-    - name: Install system Flatpak applications
-      community.general.flatpak:
-        name: "{{ flatpak_manifest.flatpaks | default([], true) }}"
-        remote: flathub
-        method: system
-        state: present
-      become: true
-      when:
-        - flatpak_manifest.flatpaks | default([], true) | length > 0
-        - not (ansible_check_mode and flathub_remote_result.changed)
-
-    - name: Report Flatpak check-mode limitation
-      ansible.builtin.debug:
-        msg: "Flatpak installation cannot be checked until the Flathub remote is created."
-      when:
-        - flatpak_manifest.flatpaks | default([], true) | length > 0
-        - ansible_check_mode
-        - flathub_remote_result.changed
-  when: flatpak_manifest_file.stat.exists
+    msg: "Flatpak installation cannot be checked until the Flathub remote is created."
+  when:
+    - flatpak_manifest.flatpaks | default([], true) | length > 0
+    - ansible_check_mode
+    - flathub_remote_result.changed
 
 - name: Check the current default browser
   ansible.builtin.command:

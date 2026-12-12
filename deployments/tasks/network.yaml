@@ -45,17 +45,11 @@
 - name: Check that firewall is installed and active
   ansible.builtin.service_facts:
     
-- name: Check that public.xml file exists
-  ansible.builtin.stat:
-    path: "{{ playbook_dir }}/../system/firewalld/zones/public.xml"
-  register: public_xml_file
-
-- name: Report skip if firewall is not installed or active, or xml file doesn't exist
+- name: Report skip if firewall is not installed or active
   ansible.builtin.debug:
-    msg: "Firewall is not installed and active or public.xml file was not found. Skipping setting up firewall zones"
+    msg: "Firewall is not installed and active. Skipping setting up firewall zones"
   when: >-
-    'firewalld.service' not in ansible_facts.services or ansible_facts.services['firewalld.service'].state != 'running' or
-    not public_xml_file.stat.exists
+    'firewalld.service' not in ansible_facts.services or ansible_facts.services['firewalld.service'].state != 'running'
 
 - block:
   - name: Ensure firewalld zones directory exists
@@ -160,4 +154,3 @@
     when: firewall_default_zone.stdout | trim != 'public' and not ansible_check_mode
   when:
     - "'firewalld.service' in ansible_facts.services and ansible_facts.services['firewalld.service'].state == 'running'"
-    - public_xml_file.stat.exists
