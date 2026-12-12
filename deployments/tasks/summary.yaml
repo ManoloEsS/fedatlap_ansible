@@ -1,0 +1,71 @@
+# Read-only checks for steps the playbook cannot do itself. They also run in
+# check mode, never fail the run, and only report what is still open.
+- name: Check whether battery thresholds are installed
+  ansible.builtin.stat:
+    path: /etc/udev/hwdb.d/61-battery-local.hwdb
+  register: summary_battery_hwdb
+
+- name: Read battery thresholds
+  ansible.builtin.command:
+    argv:
+      - cat
+      - /sys/class/power_supply/BAT0/charge_control_start_threshold
+      - /sys/class/power_supply/BAT0/charge_control_end_threshold
+  register: summary_battery_sysfs
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: summary_battery_hwdb.stat.exists
+
+- name: Read UPower charge threshold state
+  ansible.builtin.command:
+    argv:
+      - busctl
+      - get-property
+      - org.freedesktop.UPower
+      - /org/freedesktop/UPower/devices/battery_BAT0
+      - org.freedesktop.UPower.Device
+      - ChargeThresholdEnabled
+  register: summary_battery_upower
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: summary_battery_hwdb.stat.exists
+
+- name: Check GitHub CLI login
+  ansible.builtin.command:
+    argv: ["{{ ansible_facts.env.HOME }}/.local/bin/mise", exec, --, gh, auth, status]
+  register: summary_gh
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Check Tailscale login
+  ansible.builtin.command:
+    argv: [tailscale, status, --json]
+  register: summary_tailscale
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Report remaining manual steps
+  vars:
+    battery_values: "{{ summary_battery_sysfs.stdout_lines | default([]) | join('/') }}"
+    upower_enabled: >-
+      {{ {'b true': 'on', 'b false': 'off'}[summary_battery_upower.stdout | default('') | trim]
+         | default('unreadable') }}
+    battery_open: >-
+      {{ summary_battery_hwdb.stat.exists
+         and (battery_values != '75/80' or upower_enabled | trim != 'on') }}
+    tailscale_state: >-
+      {{ (summary_tailscale.stdout | from_json).BackendState
+         if summary_tailscale.rc == 0 else 'unavailable' }}
+    open_steps: >-
+      {{ (['Battery thresholds are installed but not active (BAT0 reads '
+            ~ (battery_values or 'unreadable') ~ ', UPower threshold '
+            ~ upower_enabled | trim ~ '). Enable them as in installation_steps.md step 5.'] if battery_open | bool else [])
+         + (['GitHub CLI is not logged in: run gh auth login.'] if summary_gh.rc != 0 else [])
+         + (['Tailscale is not signed in (' ~ tailscale_state ~ '): run sudo tailscale up.']
+            if tailscale_state | trim != 'Running' else []) }}
+  ansible.builtin.debug:
+    msg: "{{ open_steps if open_steps | length > 0 else 'No manual steps left.' }}"

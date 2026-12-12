@@ -86,7 +86,9 @@ The post-deployment playbook imports one tagged file per area from
 `deployments/tasks/`: `keyd`, `wifi`, `battery`, `network` (SSH, Tailscale,
 firewall), `secrets`, `fonts`, `user` (terminfo, Mise repos and dotfiles, Niri
 stubs, Yazi), `toolbox` and `apps` (Flatpaks, default browser). The preflight
-checks are tagged `always` and run with any selection. Add `--tags battery` to
+checks are tagged `always` and run with any selection, as does the final
+`summary` (read-only checks that list only the manual steps still open:
+battery thresholds inactive, GitHub CLI or Tailscale not signed in). Add `--tags battery` to
 rerun one area, or `--skip-tags keyd,network` to leave areas and their prompts
 out; `--list-tags` shows them all.
 

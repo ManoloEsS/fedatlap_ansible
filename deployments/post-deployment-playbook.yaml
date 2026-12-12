@@ -41,6 +41,10 @@
       ansible.builtin.import_tasks: tasks/apps.yaml
       tags: [apps]
 
+    - name: Report remaining manual steps
+      ansible.builtin.import_tasks: tasks/summary.yaml
+      tags: [always, summary]
+
   handlers:
     - name: Restart keyd
       ansible.builtin.systemd_service:
