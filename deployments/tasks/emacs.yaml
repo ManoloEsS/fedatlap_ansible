@@ -1,6 +1,7 @@
-# Doom needs `doom sync` after init.el or packages.el change, and after an
-# Emacs update (native-compiled packages are tied to the Emacs build). The
-# sync key records all three; config.el changes need no sync.
+# Doom needs a sync after init.el or packages.el change, after an Emacs update
+# (native-compiled packages are tied to the Emacs build), and whenever its
+# module submodule (sources/doom+, doomemacs/modules) is missing or moved. The
+# sync key records all four; config.el changes need no sync.
 - name: Inspect Doom configuration files
   ansible.builtin.stat:
     path: "{{ ansible_facts.env.HOME }}/.config/doom/{{ item }}"
@@ -22,6 +23,14 @@
   changed_when: false
   check_mode: false
 
+- name: Read the Doom module submodule state
+  ansible.builtin.command:
+    argv: [git, -C, "{{ ansible_facts.env.HOME }}/.config/emacs", submodule, status]
+  register: doom_submodules
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
 - name: Inspect Doom sync marker
   ansible.builtin.stat:
     path: "{{ ansible_facts.env.HOME }}/.local/state/fedora-laptop/doom-sync.key"
@@ -37,13 +46,16 @@
   vars:
     doom_sync_key: >-
       {{ (doom_config_files.results | map(attribute='stat.checksum', default='missing') | list
-          + [doom_emacs_rpm.stdout | trim]) | join(' ') }}
+          + [doom_emacs_rpm.stdout | trim, doom_submodules.stdout | default('') | trim]) | join(' ') }}
   ansible.builtin.set_fact:
     doom_sync_key: "{{ doom_sync_key }}"
     doom_sync_needed: "{{ (doom_marker_content.content | default('') | b64decode | trim) != doom_sync_key }}"
 
-# The first sync downloads and compiles every package and takes minutes.
-- name: Sync Doom Emacs
+# `doom install` is idempotent: it keeps the existing ~/.config/doom files,
+# initializes the module submodule, then runs `doom sync`. --no-env skips the
+# envvar snapshot, which would capture Ansible's environment instead of the
+# shell's. The first run downloads and compiles every package (minutes).
+- name: Install and sync Doom Emacs
   ansible.builtin.command:
     argv:
       - "{{ ansible_facts.env.HOME }}/.local/bin/mise"
@@ -51,7 +63,8 @@
       - --
       - "{{ ansible_facts.env.HOME }}/.config/emacs/bin/doom"
       - --force
-      - sync
+      - install
+      - --no-env
   register: doom_sync
   when:
     - doom_sync_needed | bool
@@ -64,16 +77,26 @@
     mode: '0700'
   when: doom_sync is changed
 
+# The install initializes the submodule, so read its state again for the key.
+- name: Read the Doom module submodule state after the install
+  ansible.builtin.command:
+    argv: [git, -C, "{{ ansible_facts.env.HOME }}/.config/emacs", submodule, status]
+  register: doom_submodules_after
+  changed_when: false
+  when: doom_sync is changed
+
 - name: Record the Doom sync key
   ansible.builtin.copy:
-    content: "{{ doom_sync_key }}\n"
+    content: >-
+      {{ (doom_config_files.results | map(attribute='stat.checksum', default='missing') | list
+          + [doom_emacs_rpm.stdout | trim, doom_submodules_after.stdout | trim]) | join(' ') }}
     dest: "{{ ansible_facts.env.HOME }}/.local/state/fedora-laptop/doom-sync.key"
     mode: '0600'
   when: doom_sync is changed
 
 - name: Report Doom sync in check mode
   ansible.builtin.debug:
-    msg: Doom would be synced (first run, init.el or packages.el changed, or Emacs was updated).
+    msg: Doom would be synced (first run, init.el or packages.el changed, Emacs updated, or the module submodule is missing or moved).
   when:
     - doom_sync_needed | bool
     - ansible_check_mode

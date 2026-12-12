@@ -55,9 +55,11 @@ Doom itself to `~/.config/emacs` (shallow, from `doomemacs/core`) and the
 private configuration from the `doom_emacs_dotfiles` repository (`main`) to
 `~/.local/share/fedora-laptop/sources/doom`, linked as `~/.config/doom`. The
 playbook updates only the configuration; update Doom itself with
-`doom upgrade`, never a bare `git pull`. The `emacs` tag runs `doom sync` only
-when `init.el` or `packages.el` changed or Emacs was updated (recorded in
-`~/.local/state/fedora-laptop/doom-sync.key`). `~/.config/emacs/bin` is on
+`doom upgrade`, never a bare `git pull`. Doom's modules come from a git
+submodule (`sources/doom+`, `doomemacs/modules`), so the `emacs` tag runs
+`doom install --no-env`, which initializes it and then syncs. It runs only
+when `init.el` or `packages.el` changed, Emacs was updated, or the submodule
+is missing or moved (recorded in `~/.local/state/fedora-laptop/doom-sync.key`). `~/.config/emacs/bin` is on
 `PATH`; run `doom doctor` to find tools that enabled modules still need.
 
 Third-party host repositories are declared in `manifests/repositories.yaml`:
